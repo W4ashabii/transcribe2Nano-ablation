@@ -11,11 +11,11 @@ processor = AutoProcessor.from_pretrained(MODEL)
 
 
 def save(path, feats, j=None):
-    d = {
-        "input_features": (feats["input_features"] if j is None else feats["input_features"][j]).to(torch.bfloat16),
-        "attention_mask": (feats["attention_mask"] if j is None else feats["attention_mask"][j]),
-    }
-    torch.save(d, path)
+    feat = feats["input_features"] if j is None else feats["input_features"][j]
+    mask = feats["attention_mask"] if j is None else feats["attention_mask"][j]
+    if feat.dim() == 3:  # single file: drop the batch dim
+        feat, mask = feat.squeeze(0), mask.squeeze(0)
+    torch.save({"input_features": feat.to(torch.bfloat16), "attention_mask": mask}, path)
 
 
 def main():
