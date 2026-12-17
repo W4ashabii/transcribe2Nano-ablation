@@ -1,5 +1,6 @@
 """Greedy-decode FLEURS test with a fine-tuned checkpoint and report WER/CER."""
 import json
+import os
 import sys
 import unicodedata
 
