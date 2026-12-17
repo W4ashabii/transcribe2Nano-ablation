@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+data/
+features/
+features_nv/
+mel/
+mel_nv/
+runs/
+checkpoints/
+tokenizer/
+*.log
