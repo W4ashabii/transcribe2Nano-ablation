@@ -41,6 +41,7 @@ print(f"trainable: {sum(p.numel() for p in trainable)/1e6:.1f}M", flush=True)
 class ASRData(Dataset):
     def __init__(self, splits):
         self.items = []
+        long = set(open("data/long_clips.txt").read().split()) if os.path.exists("data/long_clips.txt") else set()
         for manifest, meldir, cap in splits:
             rows = [json.loads(l) for l in open(manifest, encoding="utf-8")]
             idx = list(range(len(rows)))
@@ -52,6 +53,8 @@ class ASRData(Dataset):
                     path = os.path.join(meldir, os.path.basename(rows[i]["feat"]))
                 else:
                     path = os.path.join(meldir, f"{i:05d}.pt")
+                if path in long:  # overlong audio would blow up the encoder's attention
+                    continue
                 self.items.append((path, rows[i]["text"]))
 
     def __len__(self):
