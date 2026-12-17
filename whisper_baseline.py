@@ -1,6 +1,7 @@
 """Whisper large-v3-turbo reference on the same FLEURS test split."""
 import json
 
+import soundfile as sf
 import torch
 from transformers import AutoModelForSpeechSeq2Seq, AutoProcessor
 
@@ -14,7 +15,8 @@ model = AutoModelForSpeechSeq2Seq.from_pretrained(MODEL, dtype=torch.float16).to
 rows = [json.loads(l) for l in open("data/test.jsonl", encoding="utf-8")]
 refs, hyps = [], []
 for i, r in enumerate(rows):
-    feats = processor(r["wav"], sampling_rate=16000, return_tensors="pt")
+    arr, sr = sf.read(r["wav"], dtype="float32")
+    feats = processor(arr, sampling_rate=sr, return_tensors="pt")
     with torch.inference_mode():
         ids = model.generate(
             feats.input_features.to("cuda", torch.float16),

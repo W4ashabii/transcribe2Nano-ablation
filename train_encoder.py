@@ -69,14 +69,15 @@ class ASRData(Dataset):
 
 def collate(batch):
     fs, ms, di, lb = zip(*batch)
-    T = max(f.shape[-1] for f in fs)
+    T = max(f.shape[0] for f in fs)
     L = max(d.shape[0] for d in di)
-    feats = torch.zeros(len(fs), fs[0].shape[0], T)
+    # cached mels are [frames, n_mels], matching what the encoder's front-end expects
+    feats = torch.zeros(len(fs), T, fs[0].shape[1])
     mask = torch.zeros(len(fs), T, dtype=torch.long)
     dec_in = torch.full((len(di), L), PAD, dtype=torch.long)
     labels = torch.full((len(lb), L), -100, dtype=torch.long)
     for j, (f, m, d, l) in enumerate(batch):
-        feats[j, :, : f.shape[-1]] = f
+        feats[j, : f.shape[0]] = f
         mask[j, : m.shape[0]] = m
         dec_in[j, : d.shape[0]] = d
         labels[j, : l.shape[0]] = l
