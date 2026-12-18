@@ -32,7 +32,7 @@ def error_rate(refs, hyps, unit):
     return tot_e / max(1, tot_n)
 
 
-def main(ckpt):
+def main(ckpt, live=False):
     processor = AutoProcessor.from_pretrained(ckpt)
     tok = processor.tokenizer
     model = AutoModelForSpeechSeq2Seq.from_pretrained(ckpt, dtype=torch.bfloat16).to("cuda").eval()
@@ -40,13 +40,21 @@ def main(ckpt):
     rows = [json.loads(l) for l in open("data/test.jsonl", encoding="utf-8")]
     refs, hyps = [], []
     for i, r in enumerate(rows):
-        f = torch.load(f"features/test/{i:05d}.pt", map_location="cpu")
-        hidden = f["hidden"].unsqueeze(0).to("cuda", torch.bfloat16)
-        mask = f["mask"].unsqueeze(0).to("cuda")
+        if live:  # encoder was trained too: run it, do not reuse the frozen-encoder cache
+            fm = torch.load(f"mel/test/{i:05d}.pt", map_location="cpu")
+            kwargs = {
+                "input_features": fm["input_features"].unsqueeze(0).to("cuda", torch.bfloat16),
+                "attention_mask": fm["attention_mask"].unsqueeze(0).to("cuda"),
+            }
+        else:
+            f = torch.load(f"features/test/{i:05d}.pt", map_location="cpu")
+            kwargs = {
+                "encoder_outputs": (f["hidden"].unsqueeze(0).to("cuda", torch.bfloat16),),
+                "attention_mask": f["mask"].unsqueeze(0).to("cuda"),
+            }
         with torch.inference_mode():
             out = model.generate(
-                encoder_outputs=(hidden,),
-                attention_mask=mask,
+                **kwargs,
                 decoder_input_ids=torch.tensor([prefix], device="cuda"),
                 max_new_tokens=256,
                 num_beams=1,
@@ -64,4 +72,5 @@ def main(ckpt):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "runs/decoder_only")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    main(args[0] if args else "runs/decoder_only", live="--live" in sys.argv)
